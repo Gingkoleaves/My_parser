@@ -1,0 +1,13 @@
+[package]
+name = "easy_codegen"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+easy_lexer = { path = "../Easy_Lexer" }
+easy_parser = { path = "../Easy_Parser" }
+easy_analyzer = { path = "../Easy_Analyzer" }
+
+[[bin]]
+name = "My_Codegen"
+path = "src/main.rs"

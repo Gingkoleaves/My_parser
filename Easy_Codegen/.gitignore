@@ -1,0 +1,7 @@
+# Rust build artifacts
+target/
+
+# 汇编/可执行产物（测试临时生成）
+*.s
+*.o
+!examples/**/*.s
