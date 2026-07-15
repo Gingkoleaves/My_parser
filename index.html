@@ -333,7 +333,7 @@
         <div class="run-panel">
           <div class="run-toolbar">
             <button id="runBtn" onclick="runProgram()">汇编 + 链接 + 运行</button>
-            <span class="run-hint">在本机用 gcc 把目标代码汇编、链接为可执行文件并运行；`main` 的返回值即进程退出码</span>
+            <span class="run-hint">在本机用 as（汇编）+ ld（链接）把目标代码变为独立可执行文件并运行，不依赖 gcc/libc；`main` 的返回值即进程退出码</span>
           </div>
           <div id="runResult" class="placeholder">点击左侧按钮，实际运行生成的目标代码</div>
         </div>
@@ -632,7 +632,7 @@ function renderRunResult(data) {
   if (data.error && !data.success) {
     html += `<div class="error-box">${esc(data.error)}</div>`;
     if (data.stderr) {
-      html += `<div class="run-block"><h4>gcc / 运行时 stderr</h4><pre>${esc(data.stderr)}</pre></div>`;
+      html += `<div class="run-block"><h4>as/ld / 运行时 stderr</h4><pre>${esc(data.stderr)}</pre></div>`;
     }
     result.innerHTML = html;
     return;

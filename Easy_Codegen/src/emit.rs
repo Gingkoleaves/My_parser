@@ -16,6 +16,10 @@
 //! - 每个函数体内的标签（`L1`, `L2`, ...）和临时变量名（`t1`, `t2`, ...）
 //!   由 `easy_analyzer` 用一个贯穿整个程序的计数器生成，天然全局唯一，
 //!   因此汇编标签无需按函数重整名字。
+//! - 若程序含 `main` 函数，额外生成自持的 `_start` 入口（直接发起
+//!   Linux `exit` 系统调用），使生成的 `.s` 文件只需 `as` + `ld`
+//!   （汇编器 + 链接器，均非"另一个编译器"）即可产出独立可执行文件，
+//!   不依赖 `gcc`/C 运行时/libc。
 
 use std::fmt::Write as _;
 
@@ -32,13 +36,31 @@ pub fn generate(quads: &[Quadruple]) -> String {
     out.push_str(".intel_syntax noprefix\n");
     out.push_str(".text\n");
 
-    for func in split_functions(quads) {
-        emit_function(&mut out, &func);
+    let funcs = split_functions(quads);
+    let has_main = funcs.iter().any(|f| f.name == "main");
+    for func in &funcs {
+        emit_function(&mut out, func);
+    }
+
+    if has_main {
+        emit_start(&mut out);
     }
 
     // 避免链接器发出"缺少 GNU-stack note，隐含可执行栈"的警告。
     out.push_str(".section .note.GNU-stack,\"\",@progbits\n");
     out
+}
+
+/// 独立入口点：不依赖 C 运行时，直接调用 `main` 后用其返回值发起
+/// `exit` 系统调用（Linux x86-64：`rax=60`，`rdi=退出码`）。
+/// ELF 可执行文件的默认入口符号即为 `_start`（`ld` 无需 `-e` 也能识别）。
+fn emit_start(out: &mut String) {
+    out.push_str("\n.globl _start\n");
+    out.push_str("_start:\n");
+    out.push_str("    call main\n");
+    out.push_str("    mov edi, eax\n"); // main 的 i32 返回值 -> exit 状态码
+    out.push_str("    mov eax, 60\n"); // sys_exit
+    out.push_str("    syscall\n");
 }
 
 struct FuncQuads<'a> {

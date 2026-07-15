@@ -4,7 +4,7 @@
 \contentsline {section}{\numberline {2}系统方案设计说明}{2}{section.2}%
 \contentsline {subsection}{\numberline {2.1}整体流水线}{2}{subsection.2.1}%
 \contentsline {subsection}{\numberline {2.2}目标机型与工具链选择}{2}{subsection.2.2}%
-\contentsline {section}{\numberline {3}程序功能描述}{2}{section.3}%
+\contentsline {section}{\numberline {3}程序功能描述}{3}{section.3}%
 \contentsline {section}{\numberline {4}程序具体实现}{3}{section.4}%
 \contentsline {subsection}{\numberline {4.1}模块划分}{3}{subsection.4.1}%
 \contentsline {subsection}{\numberline {4.2}核心问题：四元式不带类型标注，如何确定栈槽大小？}{3}{subsection.4.2}%
@@ -12,20 +12,21 @@
 \contentsline {subsection}{\numberline {4.4}控制流翻译}{5}{subsection.4.4}%
 \contentsline {subsection}{\numberline {4.5}函数调用约定}{5}{subsection.4.5}%
 \contentsline {subsection}{\numberline {4.6}函数序言/尾声结构}{5}{subsection.4.6}%
-\contentsline {section}{\numberline {5}执行界面和运行结果}{6}{section.5}%
-\contentsline {subsection}{\numberline {5.1}Web 可视化界面}{6}{subsection.5.1}%
+\contentsline {subsection}{\numberline {4.7}自持入口点：脱离 gcc/libc}{6}{subsection.4.7}%
+\contentsline {section}{\numberline {5}执行界面和运行结果}{7}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Web 可视化界面}{7}{subsection.5.1}%
 \contentsline {subsection}{\numberline {5.2}端到端测试方法}{7}{subsection.5.2}%
-\contentsline {subsection}{\numberline {5.3}典型示例：递归函数调用}{7}{subsection.5.3}%
-\contentsline {subsection}{\numberline {5.4}典型示例：可变引用}{8}{subsection.5.4}%
-\contentsline {section}{\numberline {6}设计中遇到的问题及解决方法/设计体会}{9}{section.6}%
-\contentsline {subsection}{\numberline {6.1}问题一：四元式不带类型标注}{9}{subsection.6.1}%
-\contentsline {subsection}{\numberline {6.2}问题二：复合类型参数如何按值传递}{9}{subsection.6.2}%
-\contentsline {subsection}{\numberline {6.3}问题三：函数序言中的寄存器覆盖缺陷}{9}{subsection.6.3}%
-\contentsline {subsection}{\numberline {6.4}问题四：Web 演示中的管道死锁风险}{9}{subsection.6.4}%
-\contentsline {subsection}{\numberline {6.5}问题五：Unix 退出码按无符号字节截断}{10}{subsection.6.5}%
-\contentsline {subsection}{\numberline {6.6}设计体会}{10}{subsection.6.6}%
+\contentsline {subsection}{\numberline {5.3}典型示例：递归函数调用}{8}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}典型示例：可变引用}{9}{subsection.5.4}%
+\contentsline {section}{\numberline {6}设计中遇到的问题及解决方法/设计体会}{10}{section.6}%
+\contentsline {subsection}{\numberline {6.1}问题一：四元式不带类型标注}{10}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}问题二：复合类型参数如何按值传递}{10}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}问题三：函数序言中的寄存器覆盖缺陷}{10}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}问题四：Web 演示中的管道死锁风险}{10}{subsection.6.4}%
+\contentsline {subsection}{\numberline {6.5}问题五：Unix 退出码按无符号字节截断}{11}{subsection.6.5}%
+\contentsline {subsection}{\numberline {6.6}设计体会}{11}{subsection.6.6}%
 \contentsline {subsection}{\numberline {6.7}已知限制}{11}{subsection.6.7}%
-\contentsline {section}{\numberline {7}AI 辅助编程相关历程、启示、心得}{11}{section.7}%
-\contentsline {subsection}{\numberline {7.1}使用环节说明}{11}{subsection.7.1}%
-\contentsline {subsection}{\numberline {7.2}具体历程}{11}{subsection.7.2}%
-\contentsline {subsection}{\numberline {7.3}启示与心得}{12}{subsection.7.3}%
+\contentsline {section}{\numberline {7}AI 辅助编程相关历程、启示、心得}{12}{section.7}%
+\contentsline {subsection}{\numberline {7.1}使用环节说明}{12}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}具体历程}{12}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}启示与心得}{13}{subsection.7.3}%

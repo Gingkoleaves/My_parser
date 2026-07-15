@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999993 (TeX Live 2022/dev/Debian) (preloaded format=xelatex 2026.6.19)  15 JUL 2026 23:21
+This is XeTeX, Version 3.141592653-2.6-0.999993 (TeX Live 2022/dev/Debian) (preloaded format=xelatex 2026.6.19)  16 JUL 2026 00:17
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1126,12 +1126,12 @@ LaTeX Font Info:    Trying to load font information for U+msb on input line 152
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ) [1
 
-] (./report.toc)
+] (./report.toc
+[2])
 \tf@toc=\write5
 \openout5 = `report.toc'.
 
-
-[2] [3]
+ [3]
 
 Package fontspec Warning: Font "FandolFang-Regular" does not contain requested
 (fontspec)                Script "CJK".
@@ -1148,8 +1148,10 @@ Package fontspec Info: Font family 'FandolFang-Regular(0)' created for font
 (fontspec)             <->"[FandolFang-Regular.otf]/OT:language=dflt;"
 (fontspec)             - 'small caps'  (m/sc) with NFSS spec.: 
 
+LaTeX Font Info:    Font shape `TU/lmtt/bx/n' in size <12> not available
+(Font)              Font shape `TU/lmtt/b/n' tried instead on input line 195.
 
-Underfull \hbox (badness 1057) in paragraph at lines 190--196
+Underfull \hbox (badness 1057) in paragraph at lines 190--199
 []\TU/lmr/m/n/12 PPT \TU/FandolSong-Regular(0)/m/n/12 第 \TU/lmr/m/n/12 4 \TU/Fa
 ndolSong-Regular(0)/m/n/12 页\TU/lmr/m/n/12 ” \TU/FandolSong-Regular(0)/m/n/12 课
  程 设 计 的 要 求\TU/lmr/m/n/12 ” \TU/FandolSong-Regular(0)/m/n/12 明 确 要 求：| \TU/lmr
@@ -1157,76 +1159,81 @@ ndolSong-Regular(0)/m/n/12 页\TU/lmr/m/n/12 ” \TU/FandolSong-Regular(0)/m/n/1
  []
 
 
-Underfull \hbox (badness 1400) in paragraph at lines 190--196
+Underfull \hbox (badness 1400) in paragraph at lines 190--199
 \TU/FandolSong-Regular(0)/m/n/12 语 法 分 析 的 子 程 序；| \TU/lmr/m/n/12 (2) \TU/Fando
 lSong-Regular(0)/m/n/12 语 法 制 导 翻 译，|  在 语 法 分 析 同 时 生 成 中 间 代 码；| \TU/lmr/m/n/
 12 (3) \TU/FandolSong-Regular(0)/m/n/12 输
  []
 
 
-Underfull \hbox (badness 3000) in paragraph at lines 190--196
+Underfull \hbox (badness 3000) in paragraph at lines 190--199
 \TU/FandolSong-Regular(0)/m/n/12 出 中 间 代 码 表 示 的 程 序；| \TU/lmr/m/n/12 (4) \TU/F
 andolSong-Regular(0)/m/n/12 输 出 目 标 代 码  |（可 汇 编 执 行）|  的 程 序。|  前 三 项 已
  []
 
 
-Underfull \hbox (badness 2134) in paragraph at lines 190--196
+Underfull \hbox (badness 2134) in paragraph at lines 190--199
 \TU/FandolSong-Regular(0)/m/n/12 由 \TU/lmr/m/n/12 Easy_Lexer/Easy_Parser/Easy_A
 nalyzer \TU/FandolSong-Regular(0)/m/n/12 完 成  |（详 见 \TU/lmr/m/n/12 Task2 \TU/Fa
 ndolSong-Regular(0)/m/n/12 报 告） ，|  本 轮
  []
 
 
-Overfull \hbox (20.06041pt too wide) in paragraph at lines 222--223
+Overfull \hbox (20.06041pt too wide) in paragraph at lines 225--226
  [][] 
  []
 
 [1
 
-]
-Overfull \hbox (24.26662pt too wide) in paragraph at lines 253--258
+] [2]
+Overfull \hbox (24.26662pt too wide) in paragraph at lines 258--263
 \TU/FandolSong-Regular(0)/m/n/12 翻 译 为 汇 编 文 本；| \TU/lmtt/m/n/12 easy_codegen::
 compile_source(&str) -> Result<CompileOutput,
  []
 
-[2]
-LaTeX Font Info:    Font shape `TU/lmtt/bx/n' in size <12> not available
-(Font)              Font shape `TU/lmtt/b/n' tried instead on input line 258.
 
-Underfull \hbox (badness 10000) in paragraph at lines 279--281
+Underfull \hbox (badness 10000) in paragraph at lines 286--288
 []|\TU/lmtt/m/n/12 SizeInfo\TU/FandolSong-Regular(0)/m/n/12 、| \TU/lmtt/m/n/12 
 FrameLayout\TU/FandolSong-Regular(0)/m/n/12 、|
  []
 
 
-Overfull \hbox (2.92654pt too wide) in paragraph at lines 275--287
+Overfull \hbox (2.92654pt too wide) in paragraph at lines 282--294
  [][] 
  []
 
-
-Underfull \hbox (badness 1803) in paragraph at lines 299--303
+[3]
+Underfull \hbox (badness 1803) in paragraph at lines 306--310
 []\TU/FandolSong-Regular(0)/b/n/12 形 参 类 型 精 确 可 得\TU/FandolSong-Regular(0)/m/n
 /12 ：|  四 元 式 \TU/lmtt/m/n/12 PARAM_DECL name type mut \TU/FandolSong-Regular(0
 )/m/n/12 的 \TU/lmtt/m/n/12 type \TU/FandolSong-Regular(0)/m/n/12 字 段 就 是
  []
 
-[3] [4] [5]
-Underfull \hbox (badness 1303) in paragraph at lines 407--413
-\TU/FandolSong-Regular(0)/m/n/12 退 出 码\TU/lmr/m/n/12 ” \TU/FandolSong-Regular(0
-)/m/n/12 的 完 整 闭 环，|  而 不 仅 仅 停 留 在\TU/lmr/m/n/12 ” \TU/FandolSong-Regular(0)/m
-/n/12 生 成 的 汇 编 文 本 看 起 来 合 理\TU/lmr/m/n/12 ”\TU/FandolSong-Regular(0)/m/n/12 。
-|  测 试 代
+[4] [5] [6]
+Underfull \hbox (badness 1303) in paragraph at lines 448--459
+\TU/FandolSong-Regular(0)/m/n/12 校 验 退 出 码\TU/lmr/m/n/12 ” \TU/FandolSong-Regul
+ar(0)/m/n/12 的 完 整 闭 环，|  而 不 仅 仅 停 留 在\TU/lmr/m/n/12 ” \TU/FandolSong-Regular(
+0)/m/n/12 生 成 的 汇 编 文 本 看 起 来 合 理\TU/lmr/m/n/12 ”\TU/FandolSong-Regular(0)/m/n/
+12 ；|  且
  []
 
 
-Underfull \hbox (badness 3029) in paragraph at lines 407--413
-\TU/FandolSong-Regular(0)/m/n/12 码 位 于 \TU/lmtt/m/n/12 Easy_Codegen/tests/run_p
-rograms.rs |\TU/FandolSong-Regular(0)/m/n/12 （核 心 语 言 特 性，| \TU/lmr/m/n/12 14 \
-TU/FandolSong-Regular(0)/m/n/12 个 用 例）|  和
+Underfull \hbox (badness 1331) in paragraph at lines 448--459
+\TU/FandolSong-Regular(0)/m/n/12 全 程 不 经 过 \TU/lmtt/m/n/12 gcc\TU/FandolSong-Re
+gular(0)/m/n/12 ，|  与 第 \TU/lmr/m/n/12 4.7 \TU/FandolSong-Regular(0)/m/n/12 节\T
+U/lmr/m/n/12 ” \TU/FandolSong-Regular(0)/m/n/12 自 持 入 口 点\TU/lmr/m/n/12 ” \TU/F
+andolSong-Regular(0)/m/n/12 的 设 计 保 持 一 致。|  测 试 代 码 位 于
  []
 
-[6] [7] [8]
-Overfull \hbox (75.60927pt too wide) in paragraph at lines 529--533
+
+Overfull \hbox (138.02258pt too wide) in paragraph at lines 448--459
+\TU/lmtt/m/n/12 Easy_Codegen/tests/run_programs.rs |\TU/FandolSong-Regular(0)/m
+/n/12 （核 心 语 言 特 性，| \TU/lmr/m/n/12 14 \TU/FandolSong-Regular(0)/m/n/12 个 用 例）|
+  和 \TU/lmtt/m/n/12 Easy_Codegen/tests/compound_types.rs
+ []
+
+[7] [8]
+Overfull \hbox (75.60927pt too wide) in paragraph at lines 575--579
 []\TU/FandolSong-Regular(0)/m/n/12 已 在 第 \TU/lmr/m/n/12 4.2 \TU/FandolSong-Regu
 lar(0)/m/n/12 节 详 细 说 明：|  通 过 解 析 \TU/lmtt/m/n/12 PARAM_DECL \TU/FandolSong-Re
 gular(0)/m/n/12 的 类 型 字 符 串 加 上 对 \TU/lmtt/m/n/12 ARRAY\TU/lmr/m/n/12 /\TU/lmtt
@@ -1235,22 +1242,22 @@ NDEX\TU/lmr/m/n/12 /\TU/lmtt/m/n/12 FIELD
  []
 
 
-Overfull \hbox (4.26527pt too wide) in paragraph at lines 529--533
+Overfull \hbox (4.26527pt too wide) in paragraph at lines 575--579
 \TU/FandolSong-Regular(0)/m/n/12 四 元 式 的 前 向 传 播，|  静 态 还 原 出 每 个 名 字 的 大 小 信 息
 ，|  避 免 了 侵 入 式 修 改 \TU/lmr/m/n/12 Easy_Analyzer
  []
 
-[9] [10] [11] [12] (./report.aux)
+[9] [10] [11] [12] [13] (./report.aux)
 Package rerunfilecheck Info: File `report.out' has not changed.
-(rerunfilecheck)             Checksum: C109962895E8D15F88DE01C68FDB0030;4160.
+(rerunfilecheck)             Checksum: 701F55BA98C80DBA4BDC853DA3755E11;4330.
  ) 
 Here is how much of TeX's memory you used:
- 31434 strings out of 477728
- 679492 string characters out of 5842238
- 1184304 words of memory out of 5000000
- 51525 multiletter control sequences out of 15000+600000
+ 31468 strings out of 477728
+ 680342 string characters out of 5842238
+ 1197483 words of memory out of 5000000
+ 51559 multiletter control sequences out of 15000+600000
  476927 words of font info for 99 fonts, out of 8000000 for 9000
  264 hyphenation exceptions out of 8191
- 89i,12n,97p,1175b,1840s stack positions out of 5000i,500n,10000p,200000b,80000s
+ 89i,12n,97p,1175b,1845s stack positions out of 5000i,500n,10000p,200000b,80000s
 
-Output written on report.pdf (15 pages).
+Output written on report.pdf (16 pages).

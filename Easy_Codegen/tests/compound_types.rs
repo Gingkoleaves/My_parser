@@ -1,5 +1,5 @@
 //! 数组 / 元组 / 引用的端到端目标代码测试。方法同 run_programs.rs：
-//! 编译到汇编 -> gcc 汇编链接 -> 执行 -> 检查退出码。
+//! 编译到汇编 -> `as` 汇编 + `ld` 链接（不经过 gcc）-> 执行 -> 检查退出码。
 
 use std::fs;
 use std::path::PathBuf;
@@ -23,19 +23,33 @@ fn run(source: &str) -> i32 {
     let dir = std::env::temp_dir().join("easy_codegen_tests_compound");
     fs::create_dir_all(&dir).unwrap();
     let s_path: PathBuf = dir.join(format!("case_{}.s", id));
+    let o_path: PathBuf = dir.join(format!("case_{}.o", id));
     let bin_path: PathBuf = dir.join(format!("case_{}", id));
     fs::write(&s_path, &asm).unwrap();
 
-    let gcc = Command::new("gcc")
+    let assemble = Command::new("as")
         .arg(&s_path)
+        .arg("-o")
+        .arg(&o_path)
+        .output()
+        .expect("无法运行 as");
+    assert!(
+        assemble.status.success(),
+        "汇编失败:\n{}\n----- 生成的汇编 -----\n{}",
+        String::from_utf8_lossy(&assemble.stderr),
+        asm
+    );
+
+    let link = Command::new("ld")
+        .arg(&o_path)
         .arg("-o")
         .arg(&bin_path)
         .output()
-        .expect("无法运行 gcc");
+        .expect("无法运行 ld");
     assert!(
-        gcc.status.success(),
-        "汇编/链接失败:\n{}\n----- 生成的汇编 -----\n{}",
-        String::from_utf8_lossy(&gcc.stderr),
+        link.status.success(),
+        "链接失败:\n{}\n----- 生成的汇编 -----\n{}",
+        String::from_utf8_lossy(&link.stderr),
         asm
     );
 

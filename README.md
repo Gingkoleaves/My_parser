@@ -9,7 +9,7 @@
 - `Easy_Lexer/`：词法分析器 crate，提供库函数 `easy_lexer::lex` 和命令行程序 `My_Lexer`。
 - `Easy_Parser/`：语法分析器 crate，依赖 `Easy_Lexer`，输出 JSON AST，提供命令行程序 `My_Parser`。
 - `Easy_Analyzer/`：语义分析器，依赖 `Easy_Lexer` 与 `Easy_Parser`，进行语义分析并生成四元式，提供命令行程序 `My_Analyzer`。
-- `Easy_Codegen/`：目标代码生成器，依赖 `Easy_Analyzer`，把四元式翻译为可用 `gcc`/`as`/`ld` 直接汇编链接执行的 x86-64 目标代码，提供命令行程序 `My_Codegen`。
+- `Easy_Codegen/`：目标代码生成器，依赖 `Easy_Analyzer`，把四元式翻译为 x86-64 目标代码，含自持 `_start` 入口，只需 GNU `as`（汇编）+ `ld`（链接）即可产出独立可执行文件，不依赖 gcc 或任何其他编译器/C 运行时，提供命令行程序 `My_Codegen`。
 - `Easy_Server/`：Axum 本地服务，串联 lexer/parser/analyzer/codegen，向前端返回 token、AST、语义错误、四元式、目标代码，并提供 `/api/run` 实际汇编链接运行的演示接口。
 - `index.html`：本地 Web 前端页面，由 `Easy_Server` 内嵌提供，含"目标代码"与"运行"标签页。
 - `Resources/Task1/`、`Resources/Task2/`、`Resources/Task3/`：历次大作业的设计报告（词法语法分析 / 语义分析与中间代码 / 目标代码生成与整体总结），`Resources/Task3/report.pdf` 是最终课程设计的设计说明书。
@@ -74,7 +74,7 @@
 
 ### 目标代码生成
 
-`Easy_Codegen` 把四元式翻译为 x86-64（GNU `as`，Intel 语法）汇编代码，可直接用 `gcc` 汇编、链接为标准 ELF 可执行文件运行。公共入口：
+`Easy_Codegen` 把四元式翻译为 x86-64（GNU `as`，Intel 语法）汇编代码。若程序含 `main` 函数，生成的汇编还含一个自持的 `_start` 入口（直接发起 Linux `exit` 系统调用，见下），因此**只需 `as`（汇编）+ `ld`（链接）即可产出独立可执行文件，全程不依赖 gcc 或任何其他编译器/C 运行时**——从源文件到可执行文件的每一步都由本项目自己的工具链（`My_Codegen`）+ 操作系统级的汇编器/链接器完成。公共入口：
 
 - `easy_codegen::generate_asm(&[Quadruple]) -> String`：四元式 -> 汇编文本。
 - `easy_codegen::compile_source(&str) -> Result<CompileOutput, String>`：源代码 -> 汇编的一遍编译便捷封装。
@@ -85,7 +85,7 @@
 - 数组/元组的大小通过解析 `PARAM_DECL` 类型字符串、以及对 `ARRAY`/`TUPLE`/`=`/`INDEX`/`FIELD` 四元式做前向静态传播来推导（四元式本身不带类型标注）。
 - 复合类型函数参数按"调用者传源地址、被调用者在序言中整体拷贝一份到本地栈槽"的方案实现按值传递（Copy 语义）。
 - 引用在 IR 中体现为 `"&x"`/`"&mut x"` 字面量 place 字符串，读取操作数时识别该前缀生成 `lea` 取址。
-- 约定 `main` 函数返回值即进程退出码，用于在没有 I/O 语句的语言里验证程序运行结果。
+- 约定 `main` 函数返回值即进程退出码，用于在没有 I/O 语句的语言里验证程序运行结果；`_start` 入口调用 `main` 后把其返回值放进 `edi`，执行 `mov eax, 60; syscall`（`sys_exit`）退出，因此生成的可执行文件是**静态链接、无任何动态库依赖**的独立 ELF 二进制（`ldd` 会报告"not a dynamic executable"）。
 
 已知限制：不支持函数返回复合类型、不支持解引用复合类型指针、未做寄存器分配等后端优化、未做数组下标运行期越界检查（详见报告"已知限制"一节）。
 
@@ -160,21 +160,22 @@ fn main() {
 
 ### 运行目标代码生成器
 
-需要本机安装 `gcc`（内部调用 `as`/`ld`）才能把生成的汇编汇编、链接为可执行文件：
-
-```powershell
-cd D:\TJ_CompileTheory\Easy_Codegen
-cargo run --bin My_Codegen -- ..\Easy_Lexer\examples\hello.mc > out.s
-gcc out.s -o out
-.\out.exe
-echo $LASTEXITCODE   # PowerShell；main 的返回值即进程退出码
-```
-
-Linux/macOS 下等价命令：
+只需本机安装 GNU 汇编器/链接器（`as`/`ld`，Linux 上随 binutils 自带，通常已预装）即可把生成的汇编变成可执行文件——**不需要 gcc**：
 
 ```bash
-cargo run --bin My_Codegen -- source.mc > out.s
-gcc out.s -o out && ./out; echo $?
+cd Easy_Codegen
+cargo run --bin My_Codegen -- examples/factorial.mc > out.s
+as out.s -o out.o
+ld out.o -o out
+./out; echo $?      # main 的返回值即进程退出码，此例应输出 120（5!）
+```
+
+`Easy_Codegen/examples/` 下提供了 4 个可直接运行的示例源文件（递归、数组、循环、元组+引用），以及一键复现脚本：
+
+```bash
+cd Easy_Codegen
+cargo build --release --bin My_Codegen
+./examples/run.sh
 ```
 
 ### 运行 Web 页面
@@ -190,7 +191,7 @@ cargo run
 http://127.0.0.1:3000
 ```
 
-Web 接口 `/api/analyze` 会返回 token、AST、词法/语法/语义错误、四元式以及目标代码（`assembly` 字段）。`POST /api/run` 会把源代码编译到目标代码后用本机 `gcc` 实际汇编、链接、运行（5 秒超时保护），返回退出码与 stdout/stderr，对应前端"运行"标签页的"汇编 + 链接 + 运行"按钮，是"输出目标代码（可汇编执行）的程序"这一要求的现场演示方式。前端编辑器增强能力依赖 CDN；离线环境下后端接口仍可本地运行（`/api/run` 额外依赖本机 `gcc`）。
+Web 接口 `/api/analyze` 会返回 token、AST、词法/语法/语义错误、四元式以及目标代码（`assembly` 字段）。`POST /api/run` 会把源代码编译到目标代码后用本机 `as`+`ld`（不经过 gcc）实际汇编、链接、运行（5 秒超时保护），返回退出码与 stdout/stderr，对应前端"运行"标签页的"汇编 + 链接 + 运行"按钮，是"输出目标代码（可汇编执行）的程序"这一要求的现场演示方式。前端编辑器增强能力依赖 CDN；离线环境下后端接口仍可本地运行（`/api/run` 额外依赖本机 `as`/`ld`）。
 
 ## 测试
 
@@ -218,9 +219,9 @@ cargo test
 
 注意：`Easy_Analyzer` 中还保留了一批探索性 triage/probe 测试，用于暴露边界行为和未来改进点；因此全量 `cargo test` 可能受到非强制扩展探索用例影响。评估作业二 PPT 要求时，优先查看 `requirements_coverage` 和 `assignment2_ppt_matrix`。
 
-`Easy_Codegen` 的测试是真正的端到端测试：编译源代码到目标代码后，用本机 `gcc` 实际汇编、链接、运行生成的可执行文件，并校验进程退出码是否与预期一致（而不仅仅检查生成的汇编文本）：
+`Easy_Codegen` 的测试是真正的端到端测试：编译源代码到目标代码后，用本机 `as`+`ld`（不经过 gcc）实际汇编、链接、运行生成的可执行文件，并校验进程退出码是否与预期一致（而不仅仅检查生成的汇编文本）：
 
 - `cargo test --test run_programs`：14 passed（算术、比较、if/else/else-if、while、for、loop/break/continue、递归函数调用、多参数调用、表达式块/if 表达式作为返回值）。
 - `cargo test --test compound_types`：10 passed（数组、元组、引用的构造/读写/按值传参/嵌套）。
 
-运行 `Easy_Codegen` 测试需要本机安装 `gcc`。
+运行 `Easy_Codegen` 测试需要本机安装 GNU `as`/`ld`（通常随 binutils 预装，无需 gcc）。

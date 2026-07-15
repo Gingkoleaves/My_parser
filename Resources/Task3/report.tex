@@ -191,8 +191,11 @@ PPT 第 4 页"课程设计的要求"明确要求：(1) 一遍编译，词法分�
 (2) 语法制导翻译，在语法分析同时生成中间代码；(3) 输出中间代码表示的程序；
 (4) 输出目标代码（可汇编执行）的程序。前三项已由 Easy\_Lexer/Easy\_Parser/Easy\_Analyzer
 完成（详见 Task2 报告），本轮 Easy\_Codegen 补齐第 (4) 项：将四元式一次线性翻译为
-x86-64（GNU \texttt{as}，Intel 语法）汇编代码，可直接用 \texttt{gcc}（内部调用
-\texttt{as}/\texttt{ld}）汇编、链接为标准 ELF 可执行文件并在 Linux 上真实运行。
+x86-64（GNU \texttt{as}，Intel 语法）汇编代码，只需 GNU \textbf{汇编器 \texttt{as}
+与链接器 \texttt{ld}}（不经过 \texttt{gcc} 或任何其他编译器）即可产出标准 ELF
+可执行文件并在 Linux 上真实运行——从源文件到可执行文件的每一步都由本项目自己的
+工具链（\texttt{My\_Codegen}）与操作系统级的汇编器/链接器完成，不依赖第三方编译器
+或 C 运行时/libc（见第 4.7 节）。
 
 % =========================================================================
 \section{系统方案设计说明}
@@ -209,16 +212,16 @@ x86-64（GNU \texttt{as}，Intel 语法）汇编代码，可直接用 \texttt{gc
     \node[box, right=of ana] (ir) {四元式\\中间代码};
     \node[box, below=14mm of ir] (cg) {Easy\_Codegen\\目标代码生成};
     \node[box, left=of cg] (asm) {x86-64\\汇编 (.s)};
-    \node[box, left=of asm] (gcc) {gcc\\(as + ld)};
-    \node[box, left=of gcc] (exe) {可执行文件};
+    \node[box, left=of asm] (al) {as + ld\\（无 gcc）};
+    \node[box, left=of al] (exe) {可执行文件};
     \draw[flow] (src) -- (lex);
     \draw[flow] (lex) -- node[above,font=\tiny]{Token 流} (par);
     \draw[flow] (par) -- node[above,font=\tiny]{AST} (ana);
     \draw[flow] (ana) -- (ir);
     \draw[flow] (ir) -- (cg);
     \draw[flow] (cg) -- (asm);
-    \draw[flow] (asm) -- (gcc);
-    \draw[flow] (gcc) -- node[above,font=\tiny]{运行} (exe);
+    \draw[flow] (asm) -- (al);
+    \draw[flow] (al) -- node[above,font=\tiny]{运行} (exe);
 \end{tikzpicture}
 \caption{编译器整体流水线：源代码到可执行文件}
 \end{figure}
@@ -232,9 +235,11 @@ IR 的二次遍历），目标代码生成阶段则对四元式做\emph{单趟�
 选择 x86-64 Linux 作为目标平台，GNU \texttt{as} 的 Intel 语法作为汇编文本格式，
 理由如下：
 \begin{itemize}[leftmargin=1.6em]
-    \item \textbf{"可汇编执行"要求的最直接满足方式}：生成的 \texttt{.s} 文件可用
-        \texttt{gcc file.s -o prog} 直接得到标准 ELF 可执行文件，不需要额外的自制虚拟机
-        或解释器，最贴合"目标代码（可汇编执行）"的字面要求。
+    \item \textbf{"可汇编执行"要求的最直接满足方式}：生成的 \texttt{.s} 文件用
+        \texttt{as file.s -o file.o \&\& ld file.o -o prog} 即可得到标准 ELF
+        可执行文件，全程只用到操作系统级的汇编器与链接器，不引入 \texttt{gcc} 或
+        任何其他编译器、不需要额外的自制虚拟机或解释器，最贴合"目标代码
+        （可汇编执行）"的字面要求，也让"编译"这件事完全由本项目自己的工具链完成。
     \item \textbf{可观察的运行结果}：类 Rust 语言本身没有 I/O 语句（PPT 全部 32 页语法
         规则均未出现 print 之类的输出原语），因此约定\emph{将 \texttt{main} 函数的返回值
         作为进程退出码}，通过 \texttt{echo \$?} 或程序化读取 \texttt{ExitStatus} 即可
@@ -259,9 +264,11 @@ Easy\_Codegen 对外提供三种使用方式：
         打印生成的 x86-64 汇编，词法/语法/语义错误则打印到标准错误并以非零状态退出。
     \item \textbf{Web 可视化 \texttt{Easy\_Server}}：在既有的 Token 表 / AST 树 / 四元式表
         三个标签页基础上，新增"目标代码"标签页展示生成的汇编（区分注释与标签着色），
-        以及"运行"标签页——点击按钮后后端用 \texttt{gcc} 实际汇编、链接、执行生成的
-        可执行文件，并把退出码、\texttt{stdout}、\texttt{stderr} 回显到页面，直观演示
-        "源代码 → 目标代码 → 真实运行结果"的完整闭环。
+        以及"运行"标签页——点击按钮后后端用 \texttt{as}+\texttt{ld}（不经过
+        \texttt{gcc}）实际汇编、链接、执行生成的可执行文件，并把退出码、
+        \texttt{stdout}、\texttt{stderr} 回显到页面，直观演示
+        "源代码 → 目标代码 → 真实运行结果"的完整闭环，且全程只用到本项目自己的
+        编译工具链与操作系统汇编器/链接器。
 \end{enumerate}
 
 % =========================================================================
@@ -386,6 +393,38 @@ C 运行时的标准 \texttt{int main(void)} 入口兼容外），本项目为�
 
 序言被拆成"两阶段"是为了修复实现过程中发现的一个真实缺陷，详见第 6.3 节。
 
+\subsection{自持入口点：脱离 gcc/libc}
+最初版本沿用了常见做法——把用户程序的 \texttt{main} 直接编译为汇编里的
+\texttt{main} 符号，再用 \texttt{gcc file.s -o prog} 汇编链接，依赖 \texttt{gcc}
+自动接入的 C 运行时（\texttt{crt1.o} 等）和 \texttt{libc} 来正确处理进程启动、
+调用 \texttt{main}、并把其返回值转换为退出码。但这意味着"从源文件到可执行文件"
+这一转换实际上部分依赖了另一个成熟编译器（\texttt{gcc}）的运行时基础设施，
+与"只用自己的编译器完成源文件到可执行文件转换"的目标不完全相符。
+
+为此改为让 Easy\_Codegen \textbf{自己生成程序的入口点}：只要源程序含
+\texttt{main} 函数，生成的汇编末尾会额外附加一个 \texttt{\_start} 符号
+（ELF 可执行文件默认的入口符号，链接器 \texttt{ld} 无需 \texttt{-e} 参数即可
+识别），其翻译规则固定为：
+
+\begin{lstlisting}[language=GAS,caption={自持入口点 \texttt{\_start}（Linux x86-64 系统调用约定：\texttt{rax}=系统调用号，\texttt{rdi}=第一个参数）}]
+.globl _start
+_start:
+    call main
+    mov edi, eax     ; main 的 i32 返回值 -> exit 状态码
+    mov eax, 60      ; sys_exit 系统调用号
+    syscall          ; 直接陷入内核退出进程，无需 libc 的 exit()
+\end{lstlisting}
+
+这样一来，生成的 \texttt{.s} 文件只需 \texttt{as file.s -o file.o} 汇编、
+\texttt{ld file.o -o prog} 链接两步（均为 GNU binutils 提供的汇编器/链接器，
+不是编译器）即可得到可执行文件，\texttt{gcc} 从工具链中被完全移除。用
+\texttt{file}/\texttt{ldd} 检查生成的可执行文件可确认其为\textbf{静态链接、
+不依赖任何动态库}的独立 ELF 二进制（\texttt{ldd} 会报告 "not a dynamic
+executable"）——这也从侧面印证了程序的运行不依赖任何外部运行时代码，
+其正确性完全由 Easy\_Codegen 生成的指令序列决定。第 5 节的全部端到端测试与
+示例程序，均已改为通过 \texttt{as}+\texttt{ld} 这条纯净路径验证，不再涉及
+\texttt{gcc}。
+
 % =========================================================================
 \section{执行界面和运行结果}
 
@@ -397,19 +436,26 @@ C 运行时的标准 \texttt{int main(void)} 入口兼容外），本项目为�
         分别着色，便于对照四元式逐行核对翻译结果。
     \item \textbf{运行}：点击"汇编 + 链接 + 运行"按钮后，前端调用新增的
         \texttt{POST /api/run} 接口；后端在 \texttt{tokio::task::spawn\_blocking} 中
-        用本机 \texttt{gcc} 把生成的 \texttt{.s} 文件汇编、链接为可执行文件并实际运行
-        （5 秒超时保护，独立线程持续读取 \texttt{stdout}/\texttt{stderr} 管道），
-        页面上直接展示进程退出码（即 \texttt{main} 的返回值）与标准输出/错误内容，
-        是"输出目标代码（可汇编执行）的程序"这一课程要求最直观的现场演示方式。
+        用本机 \texttt{as}+\texttt{ld}（不经过 \texttt{gcc}）把生成的 \texttt{.s}
+        文件汇编、链接为可执行文件并实际运行（5 秒超时保护，独立线程持续读取
+        \texttt{stdout}/\texttt{stderr} 管道），页面上直接展示进程退出码（即
+        \texttt{main} 的返回值）与标准输出/错误内容，是"输出目标代码（可汇编执行）
+        的程序"这一课程要求最直观的现场演示方式，且明确验证了整条链路不依赖第三方
+        编译器。
 \end{itemize}
 
 \subsection{端到端测试方法}
-测试策略是"源代码 → 目标代码 → \texttt{gcc} 汇编链接 → 真实执行 → 校验退出码"的
-完整闭环，而不仅仅停留在"生成的汇编文本看起来合理"。测试代码位于
+测试策略是"源代码 → 目标代码 → \texttt{as} 汇编 + \texttt{ld} 链接 → 真实执行 →
+校验退出码"的完整闭环，而不仅仅停留在"生成的汇编文本看起来合理"；且全程不经过
+\texttt{gcc}，与第 4.7 节"自持入口点"的设计保持一致。测试代码位于
 \texttt{Easy\_Codegen/tests/run\_programs.rs}（核心语言特性，14 个用例）和
 \texttt{Easy\_Codegen/tests/compound\_types.rs}（数组/元组/引用，10 个用例），
-全部通过（见表 2、表 3）；执行方式为 \texttt{cargo test} 内部拉起
-\texttt{gcc}，实际运行生成的二进制并断言 \texttt{ExitStatus::code()}。
+全部通过（见表 2、表 3）；执行方式为 \texttt{cargo test} 内部依次拉起
+\texttt{as}、\texttt{ld}，实际运行生成的二进制并断言 \texttt{ExitStatus::code()}。
+此外 \texttt{Easy\_Codegen/examples/} 下提供了 4 个可独立运行的源文件示例
+（递归阶乘、数组求和、迭代斐波那契、元组+可变引用）与一键复现脚本
+\texttt{run.sh}，用真实生成的 ELF 二进制（经 \texttt{file}/\texttt{ldd} 确认为
+静态链接、无动态库依赖）进一步验证工具链的自洽性。
 
 \begin{table}[H]
 \centering

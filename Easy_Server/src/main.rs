@@ -151,9 +151,11 @@ struct RunResponse {
     error: Option<String>,
 }
 
-/// 编译源代码为目标代码，并在本机用 gcc 汇编、链接、运行，用于课程设计中
-/// "输出目标代码（可汇编执行）"要求的演示。仅监听 127.0.0.1，且对执行加
-/// 超时保护，避免死循环程序挂起服务进程。
+/// 编译源代码为目标代码，并在本机用 `as`（汇编）+ `ld`（链接）运行，
+/// 用于课程设计中"输出目标代码（可汇编执行）"要求的演示。不依赖 gcc 或
+/// 任何其他编译器/C 运行时——生成的 `.s` 含自持 `_start` 入口，`as`+`ld`
+/// 产出的是静态链接的独立可执行文件。仅监听 127.0.0.1，且对执行加超时
+/// 保护，避免死循环程序挂起服务进程。
 async fn run(Json(req): Json<RunRequest>) -> Json<RunResponse> {
     let result = tokio::task::spawn_blocking(move || compile_and_run(&req.source))
         .await
@@ -219,6 +221,7 @@ fn compile_and_run(source: &str) -> RunResponse {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let s_path = dir.join(format!("prog_{id}.s"));
+    let o_path = dir.join(format!("prog_{id}.o"));
     let bin_path = dir.join(format!("prog_{id}"));
     if std::fs::write(&s_path, &asm).is_err() {
         return RunResponse {
@@ -231,8 +234,8 @@ fn compile_and_run(source: &str) -> RunResponse {
         };
     }
 
-    let gcc = Command::new("gcc").arg(&s_path).arg("-o").arg(&bin_path).output();
-    let gcc = match gcc {
+    let assemble = Command::new("as").arg(&s_path).arg("-o").arg(&o_path).output();
+    let assemble = match assemble {
         Ok(o) => o,
         Err(e) => {
             return RunResponse {
@@ -241,18 +244,43 @@ fn compile_and_run(source: &str) -> RunResponse {
                 exit_code: None,
                 stdout: String::new(),
                 stderr: String::new(),
-                error: Some(format!("无法调用 gcc（请确认已安装 gcc/as/ld）：{e}")),
+                error: Some(format!("无法调用 as（请确认已安装 GNU binutils）：{e}")),
             }
         }
     };
-    if !gcc.status.success() {
+    if !assemble.status.success() {
         return RunResponse {
             success: false,
             assembly: Some(asm),
             exit_code: None,
             stdout: String::new(),
-            stderr: String::from_utf8_lossy(&gcc.stderr).to_string(),
-            error: Some("汇编/链接失败".to_string()),
+            stderr: String::from_utf8_lossy(&assemble.stderr).to_string(),
+            error: Some("汇编失败".to_string()),
+        };
+    }
+
+    let link = Command::new("ld").arg(&o_path).arg("-o").arg(&bin_path).output();
+    let link = match link {
+        Ok(o) => o,
+        Err(e) => {
+            return RunResponse {
+                success: false,
+                assembly: Some(asm),
+                exit_code: None,
+                stdout: String::new(),
+                stderr: String::new(),
+                error: Some(format!("无法调用 ld（请确认已安装 GNU binutils）：{e}")),
+            }
+        }
+    };
+    if !link.status.success() {
+        return RunResponse {
+            success: false,
+            assembly: Some(asm),
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::from_utf8_lossy(&link.stderr).to_string(),
+            error: Some("链接失败".to_string()),
         };
     }
 
