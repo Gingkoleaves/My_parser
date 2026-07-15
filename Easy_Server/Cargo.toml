@@ -12,3 +12,4 @@ tower-http = { version = "0.5", features = ["cors"] }
 easy_lexer = { path = "../Easy_Lexer" }
 easy_parser = { path = "../Easy_Parser" }
 easy_analyzer = { path = "../Easy_Analyzer" }
+easy_codegen = { path = "../Easy_Codegen" }

@@ -7,6 +7,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 use tower_http::cors::{Any, CorsLayer};
 
 #[derive(Deserialize)]
@@ -25,6 +27,7 @@ struct AnalyzeResponse {
     #[serde(rename = "semanticErrors")]
     semantic_errors: Vec<String>,
     quadruples: Vec<QuadrupleView>,
+    assembly: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -78,7 +81,8 @@ async fn analyze(Json(req): Json<AnalyzeRequest>) -> Json<AnalyzeResponse> {
         })
         .collect();
 
-    let (ast, parse_error, semantic_errors, quadruples) = if lex_result.errors.is_empty() {
+    let (ast, parse_error, semantic_errors, quadruples, assembly) = if lex_result.errors.is_empty()
+    {
         match easy_parser::parse_program_ast(&lex_result.tokens) {
             Ok(program) => {
                 let ast_json = serde_json::to_value(&program).ok();
@@ -100,9 +104,15 @@ async fn analyze(Json(req): Json<AnalyzeRequest>) -> Json<AnalyzeResponse> {
                         result: q.result.clone(),
                     })
                     .collect();
-                (ast_json, None, sem_msgs, quads)
+                // 目标代码生成依赖语义分析已通过（无语义错误）。
+                let asm = if sem_msgs.is_empty() {
+                    Some(easy_codegen::generate_asm(&analysis.quadruples))
+                } else {
+                    None
+                };
+                (ast_json, None, sem_msgs, quads, asm)
             }
-            Err(error) => (None, Some(format!("{error}")), Vec::new(), Vec::new()),
+            Err(error) => (None, Some(format!("{error}")), Vec::new(), Vec::new(), None),
         }
     } else {
         // 词法阶段已失败：跳过 parser，但用 parse_error 告知前端原因，
@@ -111,7 +121,7 @@ async fn analyze(Json(req): Json<AnalyzeRequest>) -> Json<AnalyzeResponse> {
             "因 {} 个词法错误，已跳过语法与语义分析",
             lex_result.errors.len()
         );
-        (None, Some(explain), Vec::new(), Vec::new())
+        (None, Some(explain), Vec::new(), Vec::new(), None)
     };
 
     Json(AnalyzeResponse {
@@ -121,7 +131,202 @@ async fn analyze(Json(req): Json<AnalyzeRequest>) -> Json<AnalyzeResponse> {
         parse_error,
         semantic_errors,
         quadruples,
+        assembly,
     })
+}
+
+#[derive(Deserialize)]
+struct RunRequest {
+    source: String,
+}
+
+#[derive(Serialize)]
+struct RunResponse {
+    success: bool,
+    assembly: Option<String>,
+    #[serde(rename = "exitCode")]
+    exit_code: Option<i32>,
+    stdout: String,
+    stderr: String,
+    error: Option<String>,
+}
+
+/// 编译源代码为目标代码，并在本机用 gcc 汇编、链接、运行，用于课程设计中
+/// "输出目标代码（可汇编执行）"要求的演示。仅监听 127.0.0.1，且对执行加
+/// 超时保护，避免死循环程序挂起服务进程。
+async fn run(Json(req): Json<RunRequest>) -> Json<RunResponse> {
+    let result = tokio::task::spawn_blocking(move || compile_and_run(&req.source))
+        .await
+        .unwrap_or_else(|e| RunResponse {
+            success: false,
+            assembly: None,
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some(format!("内部任务失败: {e}")),
+        });
+    Json(result)
+}
+
+fn compile_and_run(source: &str) -> RunResponse {
+    let output = match easy_codegen::compile_source(source) {
+        Ok(o) => o,
+        Err(e) => {
+            return RunResponse {
+                success: false,
+                assembly: None,
+                exit_code: None,
+                stdout: String::new(),
+                stderr: String::new(),
+                error: Some(e),
+            }
+        }
+    };
+    if !output.semantic_errors.is_empty() {
+        return RunResponse {
+            success: false,
+            assembly: None,
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some(format!("存在语义错误，未生成目标代码：\n{}", output.semantic_errors.join("\n"))),
+        };
+    }
+    let Some(asm) = output.assembly else {
+        return RunResponse {
+            success: false,
+            assembly: None,
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some("未能生成目标代码".to_string()),
+        };
+    };
+
+    let dir = std::env::temp_dir().join("easy_server_run");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return RunResponse {
+            success: false,
+            assembly: Some(asm),
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some("无法创建临时目录".to_string()),
+        };
+    }
+    let id = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let s_path = dir.join(format!("prog_{id}.s"));
+    let bin_path = dir.join(format!("prog_{id}"));
+    if std::fs::write(&s_path, &asm).is_err() {
+        return RunResponse {
+            success: false,
+            assembly: Some(asm),
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some("无法写入汇编临时文件".to_string()),
+        };
+    }
+
+    let gcc = Command::new("gcc").arg(&s_path).arg("-o").arg(&bin_path).output();
+    let gcc = match gcc {
+        Ok(o) => o,
+        Err(e) => {
+            return RunResponse {
+                success: false,
+                assembly: Some(asm),
+                exit_code: None,
+                stdout: String::new(),
+                stderr: String::new(),
+                error: Some(format!("无法调用 gcc（请确认已安装 gcc/as/ld）：{e}")),
+            }
+        }
+    };
+    if !gcc.status.success() {
+        return RunResponse {
+            success: false,
+            assembly: Some(asm),
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::from_utf8_lossy(&gcc.stderr).to_string(),
+            error: Some("汇编/链接失败".to_string()),
+        };
+    }
+
+    match run_with_timeout(&bin_path, Duration::from_secs(5)) {
+        Ok((code, stdout, stderr)) => RunResponse {
+            success: true,
+            assembly: Some(asm),
+            exit_code: code,
+            stdout,
+            stderr,
+            error: if code.is_none() {
+                Some("程序运行超时（5 秒）或被信号终止，已强制结束".to_string())
+            } else {
+                None
+            },
+        },
+        Err(e) => RunResponse {
+            success: false,
+            assembly: Some(asm),
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            error: Some(format!("无法执行生成的可执行文件：{e}")),
+        },
+    }
+}
+
+/// 运行子进程并在超时后强制杀掉，避免死循环程序挂起演示服务器。
+/// stdout/stderr 用独立线程持续读取，避免管道缓冲区写满导致子进程阻塞、
+/// 从而被 `try_wait` 轮询误判为"超时"。
+fn run_with_timeout(
+    bin: &std::path::Path,
+    timeout: Duration,
+) -> std::io::Result<(Option<i32>, String, String)> {
+    use std::io::Read;
+
+    let mut child = Command::new(bin)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut stdout_pipe = child.stdout.take().expect("stdout 已被 piped");
+    let mut stderr_pipe = child.stderr.take().expect("stderr 已被 piped");
+    let stdout_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout_pipe.read_to_end(&mut buf);
+        buf
+    });
+    let stderr_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stderr_pipe.read_to_end(&mut buf);
+        buf
+    });
+
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break Some(status);
+        }
+        if start.elapsed() > timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+
+    let stdout_bytes = stdout_thread.join().unwrap_or_default();
+    let stderr_bytes = stderr_thread.join().unwrap_or_default();
+    let code = status.and_then(|s| s.code());
+    Ok((
+        code,
+        String::from_utf8_lossy(&stdout_bytes).to_string(),
+        String::from_utf8_lossy(&stderr_bytes).to_string(),
+    ))
 }
 
 fn classify_token(kind: &easy_lexer::TokenKind) -> String {
@@ -166,6 +371,7 @@ async fn main() {
     let app = Router::new()
         .route("/", get(serve_index))
         .route("/api/analyze", post(analyze))
+        .route("/api/run", post(run))
         .layer(cors);
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 3000));

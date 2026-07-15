@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>类 Rust 语言编译器 - 词法/语法分析</title>
+<title>类 Rust 语言编译器 - 词法/语法/语义/中间代码/目标代码</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
 <style>
@@ -200,6 +200,67 @@
     color: var(--red);
     font-size: 13px;
   }
+  .asm-code {
+    padding: 12px 16px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre;
+    color: var(--text);
+  }
+  .asm-comment { color: var(--text-dim); }
+  .asm-label { color: var(--teal); }
+  .run-panel { display: flex; flex-direction: column; height: 100%; }
+  .run-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #runBtn {
+    padding: 6px 18px;
+    background: var(--green);
+    color: var(--bg);
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #runBtn:hover { opacity: 0.85; }
+  #runBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .run-hint { font-size: 12px; color: var(--text-dim); }
+  #runResult { flex: 1; overflow: auto; }
+  .run-block {
+    margin: 12px 16px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .run-block h4 {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .run-block pre {
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .exit-code-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  .exit-code-ok { background: rgba(166,227,161,0.2); color: var(--green); }
+  .exit-code-nonzero { background: rgba(249,226,175,0.2); color: var(--yellow); }
   .tab-content { display: none; height: 100%; overflow: auto; }
   .tab-content.active { display: block; }
   .stats-bar {
@@ -224,7 +285,7 @@
 
 <header>
   <h1>Rust-Like Compiler</h1>
-  <span class="subtitle">词法 / 语法 / 语义 / 中间代码 可视化</span>
+  <span class="subtitle">词法 / 语法 / 语义 / 中间代码 / 目标代码 可视化与运行</span>
   <button id="analyzeBtn" onclick="analyze()">分析 (Ctrl+Enter)</button>
 </header>
 
@@ -232,7 +293,7 @@
   <div class="panel panel-left">
     <div class="panel-title">源代码</div>
     <div class="panel-body">
-      <textarea id="editor">fn main() {
+      <textarea id="editor">fn main() -> i32 {
     let x: i32 = 10 + 20;
     let y: i32 = x * 2;
     if x > y {
@@ -251,6 +312,8 @@
       <span class="tab active" data-tab="tokens" onclick="switchTab('tokens')">Token 表</span>
       <span class="tab" data-tab="ast" onclick="switchTab('ast')">AST 树</span>
       <span class="tab" data-tab="quad" onclick="switchTab('quad')">四元式</span>
+      <span class="tab" data-tab="asm" onclick="switchTab('asm')">目标代码</span>
+      <span class="tab" data-tab="run" onclick="switchTab('run')">运行</span>
       <span class="tab" data-tab="errors" onclick="switchTab('errors')">错误</span>
     </div>
     <div class="panel-body">
@@ -262,6 +325,18 @@
       </div>
       <div id="tab-quad" class="tab-content">
         <div class="placeholder">点击"分析"按钮查看中间代码（四元式）</div>
+      </div>
+      <div id="tab-asm" class="tab-content">
+        <div class="placeholder">点击"分析"按钮查看生成的 x86-64 目标代码（GNU as，Intel 语法）</div>
+      </div>
+      <div id="tab-run" class="tab-content">
+        <div class="run-panel">
+          <div class="run-toolbar">
+            <button id="runBtn" onclick="runProgram()">汇编 + 链接 + 运行</button>
+            <span class="run-hint">在本机用 gcc 把目标代码汇编、链接为可执行文件并运行；`main` 的返回值即进程退出码</span>
+          </div>
+          <div id="runResult" class="placeholder">点击左侧按钮，实际运行生成的目标代码</div>
+        </div>
       </div>
       <div id="tab-errors" class="tab-content">
         <div class="placeholder">暂无错误</div>
@@ -323,6 +398,7 @@ async function analyze() {
     renderTokens(data.tokens || []);
     renderAst(data.ast);
     renderQuadruples(data.quadruples || []);
+    renderAssembly(data.assembly);
     renderErrors(data.lexerErrors || [], data.parseError, data.semanticErrors || []);
 
     const tokCount = (data.tokens || []).length;
@@ -335,6 +411,7 @@ async function analyze() {
     if (!parseOk) info += ` | 语法错误: 1`;
     if (semErrCount) info += ` | 语义错误: ${semErrCount}`;
     if (quadCount) info += ` | 四元式: ${quadCount}`;
+    if (data.assembly) info += ` | 目标代码: 已生成`;
     document.getElementById('resultInfo').textContent = info;
 
   } catch (e) {
@@ -502,6 +579,81 @@ function renderQuadruples(quads) {
   });
   html += '</tbody></table>';
   container.innerHTML = html;
+}
+
+// 目标代码渲染（简单高亮：注释 / 标签）
+function renderAssembly(asm) {
+  const container = document.getElementById('tab-asm');
+  if (!asm) {
+    container.innerHTML = '<div class="placeholder">目标代码不可用（存在词法/语法/语义错误）</div>';
+    return;
+  }
+  const lines = asm.split('\n').map(line => {
+    const escaped = esc(line);
+    if (/^\s*#/.test(line)) return `<span class="asm-comment">${escaped}</span>`;
+    if (/^[.\w]+:$/.test(line.trim())) return `<span class="asm-label">${escaped}</span>`;
+    return escaped;
+  });
+  container.innerHTML = `<div class="asm-code">${lines.join('\n')}</div>`;
+}
+
+// 运行按钮：调用 /api/run 实际汇编 + 链接 + 执行目标代码
+async function runProgram() {
+  const source = editor.getValue();
+  if (!source.trim()) return;
+
+  const btn = document.getElementById('runBtn');
+  const result = document.getElementById('runResult');
+  btn.textContent = '运行中...';
+  btn.disabled = true;
+  result.innerHTML = '<div class="placeholder">正在汇编、链接并运行……</div>';
+  switchTab('run');
+
+  try {
+    const resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+    });
+    const data = await resp.json();
+    renderRunResult(data);
+  } catch (e) {
+    result.innerHTML = `<div class="error-box">请求失败: ${esc(e.message)}</div>`;
+  } finally {
+    btn.textContent = '汇编 + 链接 + 运行';
+    btn.disabled = false;
+  }
+}
+
+function renderRunResult(data) {
+  const result = document.getElementById('runResult');
+  let html = '';
+
+  if (data.error && !data.success) {
+    html += `<div class="error-box">${esc(data.error)}</div>`;
+    if (data.stderr) {
+      html += `<div class="run-block"><h4>gcc / 运行时 stderr</h4><pre>${esc(data.stderr)}</pre></div>`;
+    }
+    result.innerHTML = html;
+    return;
+  }
+
+  const code = data.exitCode;
+  const badgeCls = code === 0 ? 'exit-code-ok' : 'exit-code-nonzero';
+  html += `<div class="run-block">
+    <h4>退出码（main 返回值）</h4>
+    <span class="exit-code-badge ${badgeCls}">${code === null || code === undefined ? '未知' : code}</span>
+  </div>`;
+  if (data.stdout) {
+    html += `<div class="run-block"><h4>stdout</h4><pre>${esc(data.stdout)}</pre></div>`;
+  }
+  if (data.stderr) {
+    html += `<div class="run-block"><h4>stderr</h4><pre>${esc(data.stderr)}</pre></div>`;
+  }
+  if (data.error) {
+    html += `<div class="error-box">${esc(data.error)}</div>`;
+  }
+  result.innerHTML = html;
 }
 
 function esc(s) {

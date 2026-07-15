@@ -103,6 +103,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "easy_codegen"
+version = "0.1.0"
+dependencies = [
+ "easy_analyzer",
+ "easy_lexer",
+ "easy_parser",
+]
+
+[[package]]
 name = "easy_lexer"
 version = "0.1.0"
 dependencies = [
@@ -129,6 +138,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "easy_analyzer",
+ "easy_codegen",
  "easy_lexer",
  "easy_parser",
  "serde",
