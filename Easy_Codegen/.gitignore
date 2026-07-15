@@ -4,4 +4,9 @@ target/
 # 汇编/可执行产物（测试临时生成）
 *.s
 *.o
-!examples/**/*.s
+
+# examples/ 下手动生成的 .s 与可执行文件（本地演示用，不提交，用 run.sh 复现）；
+# 只保留源码 .mc 与复现脚本 run.sh 进版本控制。
+examples/*
+!examples/*.mc
+!examples/run.sh
