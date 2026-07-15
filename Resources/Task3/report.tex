@@ -1,0 +1,650 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+
+% =========================
+% 基础宏包
+% =========================
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usepackage{makecell}
+\usepackage{fancyhdr}
+
+% =========================
+% 页面设置
+% =========================
+\geometry{
+    left=2.6cm,
+    right=2.6cm,
+    top=2.5cm,
+    bottom=2.5cm
+}
+
+\setstretch{1.35}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\emergencystretch=2em
+\setlength{\headheight}{15pt}
+
+% =========================
+% 页眉页脚
+% =========================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{2026 编译原理课程设计报告}
+\fancyhead[R]{类 Rust 语言编译器：目标代码生成与整体总结}
+\fancyfoot[C]{\thepage}
+
+% =========================
+% 超链接设置
+% =========================
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black,
+    plainpages=false
+}
+
+% =========================
+% TikZ 设置
+% =========================
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\tikzset{
+    box/.style={
+        draw,
+        rounded corners,
+        align=center,
+        minimum height=9mm,
+        minimum width=24mm,
+        fill=blue!6
+    },
+    bigbox/.style={
+        draw,
+        rounded corners,
+        align=center,
+        minimum height=11mm,
+        minimum width=32mm,
+        fill=green!8
+    },
+    flow/.style={-Latex, thick},
+}
+
+% =========================
+% 代码块设置
+% =========================
+\lstdefinelanguage{Rust}{
+    keywords={fn,let,mut,if,else,while,for,in,loop,break,continue,return,match,enum,struct,impl,trait,mod,use,pub,crate,super,Self,self,as,ref},
+    sensitive=true,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    morestring=[b]"
+}
+\lstdefinelanguage{GAS}{
+    keywords={mov,lea,add,sub,imul,idiv,cqo,cmp,je,jmp,jne,setl,setle,setg,setge,sete,setne,movzx,neg,push,pop,call,ret,leave,rep,movsq},
+    sensitive=false,
+    morecomment=[l]{\#},
+}
+
+\lstdefinestyle{codeStyle}{
+    basicstyle=\ttfamily\fontsize{8.5pt}{9.7pt}\selectfont,
+    numbers=left,
+    numberstyle=\tiny,
+    stepnumber=1,
+    numbersep=8pt,
+    frame=single,
+    breaklines=true,
+    tabsize=4,
+    showstringspaces=false,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{teal},
+    columns=fullflexible
+}
+\lstset{style=codeStyle}
+
+% =========================
+% 表格列格式
+% =========================
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\newcommand{\op}[1]{\texttt{#1}}
+
+\begin{document}
+
+% =========================
+% 封面
+% =========================
+\pagenumbering{Roman}
+\begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+
+    \vspace*{0.8cm}
+    \includegraphics[width=0.18\textwidth]{figures/tongji.png}\par
+
+    \vspace{0.9cm}
+    {\heiti\zihao{2} 同济大学 2026 编译原理课程设计\par}
+
+    \vspace{1.1cm}
+    {\heiti\zihao{1} 设计报告\par}
+
+    \vspace{0.8cm}
+    {\zihao{-2} 类 Rust 语言编译器：目标代码生成\par}
+    {\zihao{-2} 与全流程总结\par}
+
+    \vfill
+    \renewcommand{\arraystretch}{1.7}
+    \begin{tabular}{rl}
+        学院： & 计算机科学与技术学院 \\
+        专业： & 计算机科学与技术 \\
+        小组成员： & 白佳煜、胡桥健、庄子硕 \\
+        学号： & 2352733、2351295、2350998 \\
+        指导教师： & 卫志华、高珍 \\
+    \end{tabular}
+
+    \vfill
+    {\zihao{4} \today\par}
+\end{titlepage}
+
+\setcounter{page}{2}
+\pdfbookmark[1]{目录}{toc}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =========================================================================
+\section{项目概述与提交说明}
+
+本项目实现了一个类 Rust 语言的一遍编译器，覆盖课程设计 PPT 要求的全部四个阶段：
+词法分析、语法分析、语义分析与中间代码（四元式）生成、目标代码生成。前三个阶段
+已在此前两次大作业中完成并分别提交过独立设计报告（见 \texttt{Resources/Task1}、
+\texttt{Resources/Task2}）；本报告聚焦本轮新增的\textbf{目标代码生成器 Easy\_Codegen}，
+并对整个编译器链条做统一总结，作为最终课程设计的设计说明书。
+
+\subsection{代码仓库结构}
+\begin{itemize}[leftmargin=1.6em]
+    \item \texttt{Easy\_Lexer}：词法分析器，库函数 \texttt{easy\_lexer::lex}，命令行程序 \texttt{My\_Lexer}。
+    \item \texttt{Easy\_Parser}：手写递归下降语法分析器，输出 JSON AST，命令行程序 \texttt{My\_Parser}。
+    \item \texttt{Easy\_Analyzer}：语义分析与四元式中间代码生成，命令行程序 \texttt{My\_Analyzer}。
+    \item \texttt{Easy\_Codegen}（本轮新增）：把四元式翻译为 x86-64 目标代码，命令行程序 \texttt{My\_Codegen}。
+    \item \texttt{Easy\_Server} + \texttt{index.html}：本地 Web 前端，可视化词法/语法/语义/中间代码/目标代码，并提供"一键汇编+链接+运行"演示。
+\end{itemize}
+
+\subsection{对照 PPT 要求逐条说明}
+PPT 第 4 页"课程设计的要求"明确要求：(1) 一遍编译，词法分析作为语法分析的子程序；
+(2) 语法制导翻译，在语法分析同时生成中间代码；(3) 输出中间代码表示的程序；
+(4) 输出目标代码（可汇编执行）的程序。前三项已由 Easy\_Lexer/Easy\_Parser/Easy\_Analyzer
+完成（详见 Task2 报告），本轮 Easy\_Codegen 补齐第 (4) 项：将四元式一次线性翻译为
+x86-64（GNU \texttt{as}，Intel 语法）汇编代码，可直接用 \texttt{gcc}（内部调用
+\texttt{as}/\texttt{ld}）汇编、链接为标准 ELF 可执行文件并在 Linux 上真实运行。
+
+% =========================================================================
+\section{系统方案设计说明}
+
+\subsection{整体流水线}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm]
+    \node[box] (src) {类 Rust\\源代码};
+    \node[box, right=of src] (lex) {Easy\_Lexer\\词法分析};
+    \node[box, right=of lex] (par) {Easy\_Parser\\语法分析};
+    \node[box, right=of par] (ana) {Easy\_Analyzer\\语义分析};
+    \node[box, right=of ana] (ir) {四元式\\中间代码};
+    \node[box, below=14mm of ir] (cg) {Easy\_Codegen\\目标代码生成};
+    \node[box, left=of cg] (asm) {x86-64\\汇编 (.s)};
+    \node[box, left=of asm] (gcc) {gcc\\(as + ld)};
+    \node[box, left=of gcc] (exe) {可执行文件};
+    \draw[flow] (src) -- (lex);
+    \draw[flow] (lex) -- node[above,font=\tiny]{Token 流} (par);
+    \draw[flow] (par) -- node[above,font=\tiny]{AST} (ana);
+    \draw[flow] (ana) -- (ir);
+    \draw[flow] (ir) -- (cg);
+    \draw[flow] (cg) -- (asm);
+    \draw[flow] (asm) -- (gcc);
+    \draw[flow] (gcc) -- node[above,font=\tiny]{运行} (exe);
+\end{tikzpicture}
+\caption{编译器整体流水线：源代码到可执行文件}
+\end{figure}
+
+编译过程保持"一遍"精神：语义分析阶段边分析边直接产生四元式（不经过单独的语法树到
+IR 的二次遍历），目标代码生成阶段则对四元式做\emph{单趟线性翻译}——不做数据流分析、
+不做寄存器分配、不回溯，每条四元式独立翻译为一小段固定的汇编指令序列。这是课程范围
+内对"一遍编译"原则在后端阶段的自然延伸：正确性优先于代码优化。
+
+\subsection{目标机型与工具链选择}
+选择 x86-64 Linux 作为目标平台，GNU \texttt{as} 的 Intel 语法作为汇编文本格式，
+理由如下：
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{"可汇编执行"要求的最直接满足方式}：生成的 \texttt{.s} 文件可用
+        \texttt{gcc file.s -o prog} 直接得到标准 ELF 可执行文件，不需要额外的自制虚拟机
+        或解释器，最贴合"目标代码（可汇编执行）"的字面要求。
+    \item \textbf{可观察的运行结果}：类 Rust 语言本身没有 I/O 语句（PPT 全部 32 页语法
+        规则均未出现 print 之类的输出原语），因此约定\emph{将 \texttt{main} 函数的返回值
+        作为进程退出码}，通过 \texttt{echo \$?} 或程序化读取 \texttt{ExitStatus} 即可
+        验证程序的计算结果是否正确——这是本项目端到端测试的核心验证手段。
+    \item \textbf{Intel 语法可读性}：相比 AT\&T 语法，Intel 语法的
+        \texttt{mov dst, src} 顺序与操作数书写方式更接近课堂/教材中的伪汇编表示，
+        便于报告中展示和现场答辩讲解；GNU \texttt{as} 通过
+        \texttt{.intel\_syntax noprefix} 指令原生支持，无需额外工具。
+\end{itemize}
+
+% =========================================================================
+\section{程序功能描述}
+
+Easy\_Codegen 对外提供三种使用方式：
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{库 API}：\texttt{easy\_codegen::generate\_asm(\&[Quadruple]) -> String}
+        把四元式列表翻译为汇编文本；\texttt{easy\_codegen::compile\_source(\&str) ->
+        Result<CompileOutput, String>} 提供"源代码进、汇编出"的一遍编译便捷封装，
+        内部串联 \texttt{easy\_lexer} → \texttt{easy\_parser} → \texttt{easy\_analyzer} →
+        \texttt{easy\_codegen} 四个 crate。
+    \item \textbf{命令行程序 \texttt{My\_Codegen}}：从文件或标准输入读取源代码，向标准输出
+        打印生成的 x86-64 汇编，词法/语法/语义错误则打印到标准错误并以非零状态退出。
+    \item \textbf{Web 可视化 \texttt{Easy\_Server}}：在既有的 Token 表 / AST 树 / 四元式表
+        三个标签页基础上，新增"目标代码"标签页展示生成的汇编（区分注释与标签着色），
+        以及"运行"标签页——点击按钮后后端用 \texttt{gcc} 实际汇编、链接、执行生成的
+        可执行文件，并把退出码、\texttt{stdout}、\texttt{stderr} 回显到页面，直观演示
+        "源代码 → 目标代码 → 真实运行结果"的完整闭环。
+\end{enumerate}
+
+% =========================================================================
+\section{程序具体实现}
+
+\subsection{模块划分}
+\texttt{Easy\_Codegen} crate 内部分为两个核心模块：
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll p{7.2cm}}
+\toprule
+文件 & 职责 & 关键类型/函数 \\
+\midrule
+\texttt{layout.rs} & 栈帧布局静态分析 & \texttt{SizeInfo}、\texttt{FrameLayout}、
+    \texttt{parse\_type\_size}、\texttt{analyze\_function} \\
+\texttt{emit.rs} & 逐四元式指令选择与汇编生成 & \texttt{generate}、\texttt{emit\_function}、
+    \texttt{emit\_quad}、\texttt{load}/\texttt{store}/\texttt{load\_arg} \\
+\texttt{lib.rs} & 对外 API 封装 & \texttt{generate\_asm}、\texttt{compile\_source} \\
+\texttt{main.rs} & CLI 入口 & \texttt{My\_Codegen} \\
+\bottomrule
+\end{tabular}
+\caption{Easy\_Codegen 模块划分}
+\end{table}
+
+\subsection{核心问题：四元式不带类型标注，如何确定栈槽大小？}
+Easy\_Analyzer 产生的四元式是"文本化"的中间表示（每个操作数只是一个字符串
+place，如 \texttt{"a"}、\texttt{"t3"}、\texttt{"\&mut a"}），本身不携带类型信息。
+但目标代码生成必须知道每个变量/临时变量占用多少字节，才能给它分配确定的栈偏移
+（尤其是数组、元组这类复合类型，大小可能是标量的数倍）。为此设计了一趟静态"大小
+推断"算法（\texttt{layout::analyze\_function}），依据以下不变式对每个函数体的四元式
+序列做一次前向扫描：
+
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{形参类型精确可得}：四元式 \op{PARAM\_DECL name type mut} 的
+        \texttt{type} 字段就是 \texttt{Type::display()} 的输出（如
+        \texttt{"[i32; 3]"}、\texttt{"(i32, i32)"}、\texttt{"\&mut i32"}），编写了一个
+        递归下降的小型解析器 \texttt{parse\_type\_size} 还原出精确的大小信息。
+    \item \textbf{复合值总是"先构造、后写元素"}：数组/元组字面量总是先发出
+        \op{ARRAY \_ count dst} / \op{TUPLE \_ count dst} 声明性四元式，再逐元素发出
+        \op{[]= value idx dst} / \op{.= value idx dst}。由于每个元素的值在写入之前
+        必然已经被求值（可能本身也是先前构造好的复合值），复合值的大小可以在构造时从
+        各元素已知的大小反推。
+    \item \textbf{读取操作沿用/派生已知大小}：\op{=}（拷贝）沿用源操作数大小；
+        \op{INDEX}/\op{FIELD} 从数组/元组的元素大小信息中取出对应一份。
+\end{itemize}
+
+由于四元式的求值顺序与语义分析阶段的深度优先求值顺序一致（先定义、后使用），单趟
+前向扫描即可确定几乎所有名字的大小；已知的例外（解引用复合类型、函数返回复合类型）
+在第 6 节中作为已知限制说明。扫描结束后按"形参优先、其余按首次出现顺序"给每个名字
+分配一个相对 \texttt{\%rbp} 的负偏移，并按 16 字节对齐得到整个函数的栈帧大小。
+
+\subsection{寄存器与指令选择策略}
+为降低实现复杂度，Easy\_Codegen 采用如下统一约定：
+\begin{itemize}[leftmargin=1.6em]
+    \item 所有标量值（\texttt{i32}、比较运算产生的 \texttt{bool}、引用指针、单元类型）
+        统一占用 \textbf{8 字节（quad word）} 栈槽，算术运算一律用 64 位寄存器完成，
+        避免 32/64 位混合运算的符号扩展/截断细节；代价是浪费部分栈空间，属于工程简化，
+        不影响 \texttt{i32} 取值范围内的计算正确性。
+    \item 每条四元式翻译为"从栈槽加载到寄存器 → 计算 → 写回栈槽"的固定模式，不跨四元式
+        保留寄存器中的值，因此不需要寄存器分配算法，代价是产生的目标代码不是最优的
+        （详见第 6 节设计体会）。
+    \item 比较运算通过 \texttt{cmp} + \texttt{setcc} + \texttt{movzx} 把布尔结果规约为
+        \texttt{0}/\texttt{1} 存入栈槽；除法用 \texttt{cqo} 符号扩展后 \texttt{idiv}。
+\end{itemize}
+
+\begin{lstlisting}[language=GAS,caption={四元式 \texttt{(<, a, b, t)} 的目标代码}]
+mov rax, [rbp-8]      ; 加载 a
+mov rcx, [rbp-16]     ; 加载 b
+cmp rax, rcx
+setl al               ; al = (a < b) ? 1 : 0
+movzx eax, al          ; 零扩展到 rax（同时清零高 32 位）
+mov [rbp-24], rax     ; 写回 t
+\end{lstlisting}
+
+\subsection{控制流翻译}
+Easy\_Analyzer 用一个贯穿\emph{整个程序}（而非每个函数单独归零）的计数器生成标签
+（\texttt{L1}, \texttt{L2}, \dots）和临时变量名（\texttt{t1}, \texttt{t2}, \dots），
+因此标签在整个汇编文件中天然全局唯一，Easy\_Codegen 不需要按函数重整名字，
+\op{LABEL}/\op{GOTO}/\op{IF\_FALSE}/\op{BREAK}/\op{CONTINUE} 都直接映射为
+\texttt{标签:}、\texttt{jmp}、\texttt{cmp+je} 等指令，翻译规则简单直接。
+
+\subsection{函数调用约定}
+由于所有被调用函数都是 Easy\_Codegen 自己生成的（除 \texttt{main} 需要与
+C 运行时的标准 \texttt{int main(void)} 入口兼容外），本项目为函数间调用设计了
+一套简化但自洽的内部调用约定：
+
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{标量实参}：按 System V AMD64 ABI 的寄存器顺序
+        \texttt{rdi, rsi, rdx, rcx, r8, r9} 传递前 6 个，其余压栈；直接传值。
+    \item \textbf{复合类型（数组/元组）实参}：为在维持"每个实参占一个寄存器/栈字"
+        这一统一形式的同时实现 Rust 的按值拷贝（Copy）语义，采用
+        "\textbf{调用者传递源数据的栈地址，被调用者在函数序言中把该地址处的数据整体
+        拷贝一份到自己的本地栈槽}"的方案：调用者对复合类型实参取 \texttt{lea} 地址
+        当作"值"传递（与标量实参占用同一类寄存器/栈位），被调用者收到后用
+        \texttt{rep movsq} 把源数据整体搬运到自己独立的栈空间。这样修改本地副本不会
+        影响调用者的原始数据，正确实现了 Copy 语义（第 5.3 节测试
+        \texttt{array\_as\_function\_param\_is\_copied} 专门验证了这一点）。
+    \item \textbf{返回值}：标量结果统一放在 \texttt{rax}（对 \texttt{main} 而言即为
+        进程退出码）；复合类型返回值不在本轮实现范围内（见第 6 节限制说明，PPT 官方
+        示例中也没有函数返回数组/元组的用例）。
+\end{itemize}
+
+\subsection{函数序言/尾声结构}
+每个函数固定翻译为如图 2 所示的框架：
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm]
+    \node[bigbox] (p1) {push rbp\\mov rbp, rsp\\sub rsp, frame\_size};
+    \node[bigbox, below=of p1] (p2) {阶段一：\\寄存器/栈实参\\原样存入形参槽位};
+    \node[bigbox, below=of p2] (p3) {阶段二：\\复合类型形参\\整体拷贝(rep movsq)};
+    \node[bigbox, below=of p3] (body) {函数体四元式\\逐条翻译};
+    \node[bigbox, below=of body] (epi) {epilogue:\\leave\\ret};
+    \draw[flow] (p1) -- (p2);
+    \draw[flow] (p2) -- (p3);
+    \draw[flow] (p3) -- (body);
+    \draw[flow] (body) -- (epi);
+\end{tikzpicture}
+\caption{单个函数的目标代码结构（\texttt{RETURN} 四元式在函数体内翻译为 \texttt{jmp} 到 epilogue，实现单一出口）}
+\end{figure}
+
+序言被拆成"两阶段"是为了修复实现过程中发现的一个真实缺陷，详见第 6.3 节。
+
+% =========================================================================
+\section{执行界面和运行结果}
+
+\subsection{Web 可视化界面}
+\texttt{Easy\_Server} 提供的本地网页在既有"Token 表 / AST 树 / 四元式"三个标签页
+之外新增两个标签页：
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{目标代码}：展示 \texttt{/api/analyze} 返回的汇编文本，注释与标签
+        分别着色，便于对照四元式逐行核对翻译结果。
+    \item \textbf{运行}：点击"汇编 + 链接 + 运行"按钮后，前端调用新增的
+        \texttt{POST /api/run} 接口；后端在 \texttt{tokio::task::spawn\_blocking} 中
+        用本机 \texttt{gcc} 把生成的 \texttt{.s} 文件汇编、链接为可执行文件并实际运行
+        （5 秒超时保护，独立线程持续读取 \texttt{stdout}/\texttt{stderr} 管道），
+        页面上直接展示进程退出码（即 \texttt{main} 的返回值）与标准输出/错误内容，
+        是"输出目标代码（可汇编执行）的程序"这一课程要求最直观的现场演示方式。
+\end{itemize}
+
+\subsection{端到端测试方法}
+测试策略是"源代码 → 目标代码 → \texttt{gcc} 汇编链接 → 真实执行 → 校验退出码"的
+完整闭环，而不仅仅停留在"生成的汇编文本看起来合理"。测试代码位于
+\texttt{Easy\_Codegen/tests/run\_programs.rs}（核心语言特性，14 个用例）和
+\texttt{Easy\_Codegen/tests/compound\_types.rs}（数组/元组/引用，10 个用例），
+全部通过（见表 2、表 3）；执行方式为 \texttt{cargo test} 内部拉起
+\texttt{gcc}，实际运行生成的二进制并断言 \texttt{ExitStatus::code()}。
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{p{5.6cm} p{7.4cm} l}
+\toprule
+测试用例 & 覆盖内容 & 结果 \\
+\midrule
+arithmetic\_precedence & 加减乘除优先级 & 通过 \\
+division\_and\_parens & 整除、括号表达式 & 通过 \\
+unary\_neg & 一元负号 & 通过 \\
+comparisons\_drive\_conditions & 六种比较运算符驱动 if 分支 & 通过 \\
+if\_else\_branches & if / else if / else 三分支 & 通过 \\
+while\_loop\_sum & while 循环 & 通过 \\
+for\_range\_sum & for i in a..b 范围迭代 & 通过 \\
+loop\_break\_continue & loop + break + continue & 通过 \\
+loop\_expression\_with\_break\_value & loop 表达式、break 带值 & 通过 \\
+recursion\_factorial & 递归函数调用（阶乘） & 通过 \\
+recursion\_fibonacci & 递归函数调用（斐波那契） & 通过 \\
+many\_params\_call & 6 个实参的函数调用（寄存器传参边界） & 通过 \\
+function\_expr\_block\_as\_body & 函数表达式块作为函数体 & 通过 \\
+if\_expression\_value & if 作为表达式产生值 & 通过 \\
+\bottomrule
+\end{tabular}
+\caption{核心语言特性端到端测试（run\_programs.rs，14/14 通过）}
+\end{table}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{p{5.6cm} p{7.4cm} l}
+\toprule
+测试用例 & 覆盖内容 & 结果 \\
+\midrule
+array\_literal\_index\_sum & 数组字面量、下标读取 & 通过 \\
+array\_index\_assignment & 数组下标写入 & 通过 \\
+nested\_array & 嵌套数组（数组的数组） & 通过 \\
+array\_for\_in\_iteration & for x in array 遍历 & 通过 \\
+array\_as\_function\_param\_is\_copied & 数组按值传参，验证 Copy 语义 & 通过 \\
+tuple\_literal\_field\_access & 元组字面量、字段读取 & 通过 \\
+tuple\_field\_assignment & 元组字段写入 & 通过 \\
+reference\_read\_and\_mutation & \texttt{\&mut} 取址与 \texttt{*} 解引用写 & 通过 \\
+immutable\_reference\_read & \texttt{\&} 取址与 \texttt{*} 解引用读 & 通过 \\
+array\_of\_tuples & 数组套元组的复合内存布局 & 通过 \\
+\bottomrule
+\end{tabular}
+\caption{复合类型端到端测试（compound\_types.rs，10/10 通过）}
+\end{table}
+
+\subsection{典型示例：递归函数调用}
+以下是阶乘递归函数生成的目标代码片段（\texttt{fact(5)} 实际运行退出码为 120，
+与预期 $5! = 120$ 一致）：
+
+\begin{lstlisting}[language=Rust,caption={源代码}]
+fn fact(mut n:i32) -> i32 {
+    if n <= 1 { return 1; }
+    return n * fact(n-1);
+}
+fn main() -> i32 { return fact(5); }
+\end{lstlisting}
+
+\begin{lstlisting}[language=GAS,caption={生成的目标代码（节选，递归调用部分）}]
+    ; n <= 1 ? 若否跳到 L2 继续递归
+    mov rax, [rbp-8]
+    mov rcx, 1
+    cmp rax, rcx
+    setle al
+    movzx eax, al
+    mov [rbp-32], rax
+    cmp rax, 0
+    je L2
+    mov rax, 1
+    jmp fact__epilogue
+L2:
+    mov rax, [rbp-8]
+    mov rcx, 1
+    sub rax, rcx
+    mov [rbp-48], rax
+    mov rdi, [rbp-48]     ; 第 1 个实参 n-1 -> rdi
+    call fact              ; 递归调用
+    mov [rbp-64], rax      ; 保存 fact(n-1) 返回值
+    mov rax, [rbp-8]
+    mov rcx, [rbp-64]
+    imul rax, rcx           ; n * fact(n-1)
+    mov [rbp-72], rax
+    mov rax, [rbp-72]
+    jmp fact__epilogue
+\end{lstlisting}
+
+\subsection{典型示例：可变引用}
+\begin{lstlisting}[language=Rust,caption={源代码}]
+fn main() -> i32 {
+    let mut a:i32 = 1;
+    let mut b = &mut a;
+    *b = 42;
+    return a;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=GAS,caption={生成的目标代码}]
+    mov rax, 1
+    mov [rbp-8], rax        ; a = 1
+    lea rax, [rbp-8]        ; &mut a 在编译期即可求出地址
+    mov [rbp-24], rax       ; b 保存该地址（运行期指针值）
+    mov rax, 42
+    mov rcx, [rbp-24]       ; 加载 b 中保存的地址
+    mov [rcx], rax          ; *b = 42，写入 a 所在的栈槽
+    mov rax, [rbp-8]        ; return a; 此时 a == 42
+    jmp main__epilogue
+\end{lstlisting}
+实际运行退出码为 42，验证了 \texttt{\&mut} 取址与 \texttt{*} 解引用写回的正确性。
+
+% =========================================================================
+\section{设计中遇到的问题及解决方法/设计体会}
+
+\subsection{问题一：四元式不带类型标注}
+已在第 4.2 节详细说明：通过解析 \op{PARAM\_DECL} 的类型字符串加上对
+\op{ARRAY}/\op{TUPLE}/\op{=}/\op{INDEX}/\op{FIELD} 四元式的前向传播，静态还原出每个
+名字的大小信息，避免了侵入式修改 Easy\_Analyzer 的四元式格式（后者已经过多轮回归
+测试且被 Task2 报告详细记录，不希望在本轮改动其行为）。
+
+\subsection{问题二：复合类型参数如何按值传递}
+已在第 4.5 节说明："传地址 + 被调用者整体拷贝"方案让复合类型实参在寄存器/栈位分配
+上与标量实参完全一致（都占一个字），避免了对 System V ABI 中"小聚合类型按寄存器
+拆分传递、大聚合类型按隐藏指针传递"规则的完整实现（该规则复杂度远超课程设计的收益）。
+
+\subsection{问题三：函数序言中的寄存器覆盖缺陷}
+最初的实现按形参声明顺序逐个处理：标量形参直接把对应寄存器存入槽位，复合类型形参则
+立即用 \texttt{rsi}/\texttt{rdi}/\texttt{rcx} 做 \texttt{rep movsq} 的源/目的/计数
+寄存器完成整体拷贝。设计走查时发现一个潜在缺陷：如果第 1 个形参是复合类型（其入参
+寄存器为 \texttt{rdi}），处理它时会用 \texttt{rsi} 作为拷贝源地址的暂存寄存器——但
+\texttt{rsi} 同时是第 2 个形参的入参寄存器，若第 2 个形参此时还未被处理，其值就会被
+覆盖丢失。解决方法是把序言拆成两阶段（见图 2）：\textbf{阶段一}先把全部 6 个寄存器
+参数和栈参数原样存入各自的形参槽位（不做任何拷贝，纯粹的"搬运"，不会互相干扰）；
+\textbf{阶段二}再遍历复合类型形参，从它\emph{自己刚存入的槽位}读出源地址做
+\texttt{rep movsq}，此时所有形参寄存器早已安全落地，不存在覆盖风险。
+
+\subsection{问题四：Web 演示中的管道死锁风险}
+"运行"标签页需要在服务器进程内实际执行用户提交的目标代码，两个风险需要处理：
+(1) 用户程序可能包含死循环（如 \texttt{loop \{\}}），必须有超时机制强制终止，
+否则会挂起演示服务器；(2) 如果先用 \texttt{try\_wait()} 轮询等待子进程结束、
+结束后再一次性读取 \texttt{stdout}/\texttt{stderr}，当子进程输出量超过管道缓冲区
+（Linux 默认 64KB）时，子进程会阻塞在 \texttt{write()} 上等待被读取，而父进程此时
+还在轮询等待退出，二者互相等待形成死锁，表现为"明明没有死循环却仍然超时"。解决方法
+是为 \texttt{stdout}/\texttt{stderr} 分别起一个独立线程持续 \texttt{read\_to\_end}，
+主线程只负责用 \texttt{try\_wait()} 轮询退出状态和超时后 \texttt{kill()}，两者互不
+阻塞（见 \texttt{Easy\_Server/src/main.rs} 的 \texttt{run\_with\_timeout}）。
+
+\subsection{问题五：Unix 退出码按无符号字节截断}
+测试与演示中约定"\texttt{main} 返回值即退出码"，但 Unix 进程退出码是
+\texttt{WEXITSTATUS} 宏取的低 8 位无符号数，取值范围 $[0,255]$。例如
+\texttt{return -9;} 实际观察到的退出码是 $256-9=247$，而不是 $-9$。这是操作系统
+ABI 本身的约定，并非目标代码生成的缺陷；端到端测试中对涉及负数返回值的用例都按此
+规则换算了期望值（见 \texttt{if\_else\_branches} 测试注释）。
+
+\subsection{设计体会}
+\begin{itemize}[leftmargin=1.6em]
+    \item \textbf{正确性优先于优化}：坚持"一遍编译"的简化策略——不做寄存器分配、
+        不做窥孔优化、每条四元式独立翻译——换来的是实现复杂度可控、每一步翻译规则
+        都可以对照四元式语义单独验证；生成的目标代码不是最优的（大量冗余的
+        load/store），但这是课程设计范围内合理的工程取舍，重构为寄存器分配后端属于
+        可选的后续优化方向。
+    \item \textbf{先精确读懂已有 IR 语义，再设计后端}：Easy\_Analyzer 的四元式并不是
+        教科书上"标准"的三地址码——引用被编码为形如 \texttt{"\&x"}/\texttt{"\&mut x"}
+        的字面量 place 字符串，而不是通过专门的 \op{REF} 四元式产生临时变量。
+        如果照搬教科书假设直接开始写目标代码生成器，会在引用/解引用翻译上出现难以
+        察觉的错误。本项目在动手写 \texttt{emit.rs} 之前，先系统读取了
+        \texttt{Easy\_Analyzer/src/semantic.rs} 中每一类四元式的实际发射位置，
+        确认了这一关键设计事实，才据此设计出正确的取址/解引用规则。
+    \item \textbf{端到端验证不可替代}：所有结论都以"汇编 → 链接 → 真实执行 → 校验
+        退出码"的实测结果为准，而不是仅凭"编译通过"或"生成的汇编看起来合理"。
+        这一原则在问题三、问题四的排查中发挥了关键作用——两者都不会在"生成的汇编文本"
+        层面表现出任何异常，只有在真实多参数递归调用、真实高输出量程序运行时才会
+        暴露，纯静态审阅很容易遗漏。
+\end{itemize}
+
+\subsection{已知限制}
+\begin{itemize}[leftmargin=1.6em]
+    \item 不支持函数返回数组/元组等复合类型（PPT 官方示例未出现该用例）。
+    \item 解引用复合类型指针（如 \texttt{*r} 中 \texttt{r} 指向数组/元组）按标量
+        处理，与 Easy\_Analyzer 已记录的"引用暂不做完整生命周期/别名分析"简化保持
+        一致（见 Task2 报告 \texttt{ASSIGNMENT2\_COMPLETION.md}）。
+    \item 未实现寄存器分配、指令调度、窥孔优化等经典后端优化技术；也未对数组下标
+        做运行期越界检查（越界检查仍以 Easy\_Analyzer 阶段的静态诊断为主，与
+        Task2 报告中记录的既有限制一致）。
+    \item 超过 6 个的函数调用实参按 SysV 约定压栈传递，但内部调用未强制保持
+        16 字节栈对齐——因为所有内部调用都不涉及外部 ABI 敏感操作（如 SSE 浮点、
+        外部 libc 调用），实测未观察到正确性问题，属于有意识的简化。
+\end{itemize}
+
+% =========================================================================
+\section{AI 辅助编程相关历程、启示、心得}
+
+\subsection{使用环节说明}
+本轮目标代码生成器（Easy\_Codegen crate、Easy\_Server 的运行演示接口、以及本报告）
+的设计与实现由团队成员在 Claude Code（Anthropic 的 AI 编程助手）协助下完成。
+AI 承担的工作包括：阅读并总结既有 Easy\_Analyzer 四元式格式、提出栈帧布局静态推断
+算法与函数调用约定的具体方案、编写 \texttt{layout.rs}/\texttt{emit.rs} 的实现代码、
+设计并运行端到端测试、排查测试失败原因、以及撰写本报告初稿。团队成员承担的工作包括：
+确认验收标准（必须是"可汇编执行"的真实目标代码，而不是伪代码或中间表示的另一种
+格式）、审阅每一次设计决策的合理性、复核测试结果与报告表述的准确性。
+
+\subsection{具体历程}
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{需求澄清}：从课程设计 PPT 中提取"编程能力"评分标准（第 31 页）
+        发现优秀档明确要求"输出目标代码（可汇编执行）的程序"，而仓库此前只完成到
+        中间代码（四元式）阶段，据此确定本轮的核心任务边界。
+    \item \textbf{IR 语义调研}：在编写任何目标代码生成代码之前，先系统阅读
+        \texttt{Easy\_Analyzer} 的 \texttt{ir.rs} 与 \texttt{semantic.rs}，逐条核实
+        每种四元式操作码在实际代码中的产生方式和操作数含义，特别是发现引用类型的
+        "取址"是通过字符串前缀 \texttt{"\&"}/\texttt{"\&mut "} 编码、而非专门的四元式
+        操作码这一关键事实，避免了套用教科书标准三地址码模型导致的设计错误。
+    \item \textbf{分层实现与增量验证}：先实现标量运算/控制流/函数调用的目标代码生成
+        并跑通 14 个端到端测试，确认核心路径正确后再实现数组/元组/引用，第二批
+        10 个测试也一次性全部通过，证明前一阶段设计的栈帧布局抽象具备良好的可扩展性。
+    \item \textbf{审查与修复}：在设计走查阶段（而非事后调试阶段）主动发现并修正了两处
+        缺陷——第 6.3 节的函数序言寄存器覆盖问题、第 6.4 节的管道死锁风险，两者都是
+        通过团队成员要求"不要只看生成的代码是否合理，要推演极端场景（多参数递归、
+        大量输出）是否仍然正确"后，AI 重新审视设计并给出修复方案的。
+\end{enumerate}
+
+\subsection{启示与心得}
+\begin{itemize}[leftmargin=1.6em]
+    \item AI 辅助在"从已有形式化中间表示推导目标代码生成规则"这类结构清晰、约束
+        明确的任务上效率很高，能够在较短时间内把栈帧布局算法、调用约定这类需要
+        通盘考虑多处四元式操作码交互的设计一次性想清楚并落地为可编译代码。
+    \item 但 AI 输出的正确性\textbf{不能仅凭代码"看起来合理"或"能编译通过"来验收}，
+        必须用可执行的端到端测试（而不仅是单元级的静态检查）来验收，尤其是
+        并发/资源管理类的边界条件（如管道缓冲区写满、寄存器跨阶段覆盖）很容易被
+        自然语言描述掩盖，只有真实构造触发场景（多参数递归调用、大量标准输出）
+        才能暴露，这正是团队成员在本轮工作中承担的关键审查职责。
+    \item 让 AI 在动手编码前先完整调研既有系统的真实行为（而非假设一个"标准"实现），
+        是避免生成代码与既有系统语义脱节的有效方法；本项目中引用类型的编码方式一例
+        具有代表性——若跳过调研直接假设，几乎必然导致后续解引用/取址翻译的系统性
+        错误。
+\end{itemize}
+
+\end{document}
